@@ -82,30 +82,30 @@ hardware::Response handle(const parking::HttpRequest& q) {
   if (!strcmp(q.method, "GET") && !strcmp(q.path, "/")) return {200, home()};
   if (strcmp(q.method, "POST")) return message("Seite nicht gefunden.", 404);
   if (!strcmp(q.path, "/tariff")) {
-    if (!ui::admin(q)) return message("Admin-PIN ungueltig.", 403);
+    if (!ui::hasAdminPin(q)) return message("Admin-PIN ungueltig.", 403);
     parking::Tariff t; uint32_t cap;
-    if (!ui::integer(q, "interval", 1, 1440, t.intervalMinutes) || !ui::integer(q, "price", 1, 100000, t.unitCents) ||
-        !ui::integer(q, "maximum", 1, 10000000, t.dailyMaxCents) || !ui::integer(q, "grace", 1, 1440, t.graceMinutes) ||
-        !ui::integer(q, "capacity", 1, parking::MaxRecords, cap)) return message("Ungueltiger Tarif oder Kapazitaet.", 400);
+    if (!ui::readNumber(q, "interval", 1, 1440, t.intervalMinutes) || !ui::readNumber(q, "price", 1, 100000, t.unitCents) ||
+        !ui::readNumber(q, "maximum", 1, 10000000, t.dailyMaxCents) || !ui::readNumber(q, "grace", 1, 1440, t.graceMinutes) ||
+        !ui::readNumber(q, "capacity", 1, parking::MaxRecords, cap)) return message("Ungueltiger Tarif oder Kapazitaet.", 400);
     auto r = store.configure(t, cap);
     if (r != parking::Result::Ok) return message("Maximum muss mindestens Intervallpreis sein; Kapazitaet darf nicht kleiner als aktuelle Belegung sein.", 400);
     return message("Tarif und Kapazitaet gespeichert. Gebuehr neu berechnen.");
   }
   if (!strcmp(q.path, "/advance")) {
     if (!PARKING_TEST_MODE) return message("Testmodus deaktiviert.", 403);
-    if (!ui::admin(q)) return message("Admin-PIN ungueltig.", 403);
+    if (!ui::hasAdminPin(q)) return message("Admin-PIN ungueltig.", 403);
     uint32_t minutes;
-    if (!ui::integer(q, "minutes", 1, 43200, minutes)) return message("Testzeit ungueltig.", 400);
+    if (!ui::readNumber(q, "minutes", 1, 43200, minutes)) return message("Testzeit ungueltig.", 400);
     clockSource.advance(uint64_t(minutes) * parking::MsPerMinute); store.invalidateQuotes();
     return message("Testuhr um " + String(minutes) + " Minuten vorgestellt. Jetzt Gebuehr oder Ausfahrt neu pruefen.");
   }
   if (strcmp(q.path, "/quote") && strcmp(q.path, "/pay") && strcmp(q.path, "/cancel")) return message("Seite nicht gefunden.", 404);
   char plate[parking::PlateSize];
-  if (!ui::plate(q, plate)) return result(parking::Result::Invalid);
+  if (!ui::readPlate(q, plate)) return result(parking::Result::Invalid);
   if (!strcmp(q.path, "/quote")) return quote(plate);
   if (!store.find(plate)) return result(parking::Result::NotFound);
   uint32_t id;
-  if (!ui::integer(q, "quote", 1, UINT32_MAX, id)) return result(parking::Result::Stale);
+  if (!ui::readNumber(q, "quote", 1, UINT32_MAX, id)) return result(parking::Result::Stale);
   if (!strcmp(q.path, "/cancel")) {
     auto r = store.cancelPayment(plate, id);
     return r == parking::Result::Ok ? message("Zahlung abgebrochen. Es wurde kein Ausfahrtsrecht erteilt.") : result(r);

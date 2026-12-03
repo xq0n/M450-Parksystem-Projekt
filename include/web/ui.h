@@ -42,9 +42,9 @@ inline String pin() { return "<label>Admin-PIN <input name='pin' type='password'
 inline String numeric(const char* label, const char* name, uint32_t val, uint32_t min, uint32_t max) {
   return String("<label>") + label + " <input type='number' name='" + name + "' value='" + String(val) + "' min='" + String(min) + "' max='" + String(max) + "' required></label>";
 }
-inline bool admin(const parking::HttpRequest& q) { char p[64]; return q.arg("pin", p, sizeof(p)) && !strcmp(p, PARKING_ADMIN_PIN); }
-inline bool integer(const parking::HttpRequest& q, const char* name, uint32_t min, uint32_t max, uint32_t& out) {
+inline bool hasAdminPin(const parking::HttpRequest& q) { char p[64]; return q.arg("pin", p, sizeof(p)) && !strcmp(p, PARKING_ADMIN_PIN); }
+inline bool readNumber(const parking::HttpRequest& q, const char* name, uint32_t min, uint32_t max, uint32_t& out) {
   char b[16]; return q.arg(name, b, sizeof(b)) && parking::unsignedNumber(b, min, max, out);
 }
-inline bool plate(const parking::HttpRequest& q, char* out) { return parking::HttpPlateInput(q).read(out, parking::PlateSize); }
+inline bool readPlate(const parking::HttpRequest& q, char* out) { return parking::HttpPlateInput(q).read(out, parking::PlateSize); }
 } // namespace ui

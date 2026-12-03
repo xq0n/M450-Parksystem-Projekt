@@ -71,7 +71,7 @@ hardware::Response handle(const parking::HttpRequest& q) {
   }
   if (!strcmp(q.method, "GET") && !strcmp(q.path, "/")) return {200, home("", controller->busy())};
   if (!strcmp(q.method, "POST") && !strcmp(q.path, "/servo-test") && PARKING_TEST_MODE) {
-    if (!ui::admin(q)) return {403, home("Admin-PIN ungueltig.")};
+    if (!ui::hasAdminPin(q)) return {403, home("Admin-PIN ungueltig.")};
     if (!servosReady) return {503, home("Servo-Treiber nicht bereit.")};
     if (controller->busy() || barrierGate.isOpen()) return {409, home("Vorgang oder Schranke noch aktiv. Bitte warten.")};
     barrierGate.open();
