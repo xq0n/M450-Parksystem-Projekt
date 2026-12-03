@@ -96,7 +96,7 @@ hardware::Response handle(const parking::HttpRequest& q) {
     if (!ui::admin(q)) return message("Admin-PIN ungueltig.", 403);
     uint32_t minutes;
     if (!ui::integer(q, "minutes", 1, 43200, minutes)) return message("Testzeit ungueltig.", 400);
-    clockSource.advance(uint64_t(minutes) * 60000); store.invalidateQuotes();
+    clockSource.advance(uint64_t(minutes) * parking::MsPerMinute); store.invalidateQuotes();
     return message("Testuhr um " + String(minutes) + " Minuten vorgestellt. Jetzt Gebuehr oder Ausfahrt neu pruefen.");
   }
   if (strcmp(q.path, "/quote") && strcmp(q.path, "/pay") && strcmp(q.path, "/cancel")) return message("Seite nicht gefunden.", 404);

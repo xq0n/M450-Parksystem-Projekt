@@ -3,6 +3,9 @@
 
 namespace parking {
 constexpr size_t MaxRecords = 32;
+constexpr uint64_t MsPerMinute = 60000;
+constexpr uint64_t MsPerDay = 24 * 60 * MsPerMinute;
+constexpr uint64_t QuoteValidMs = 2 * MsPerMinute; // A shown price must be paid within this time.
 enum class Result : uint8_t { Ok, Invalid, Duplicate, Full, NotFound, Unpaid, Expired, Busy, Stale, Session, Conflict };
 enum class Method : uint8_t { None, Card, Twint };
 struct Tariff {
@@ -14,7 +17,7 @@ struct Tariff {
 };
 inline uint64_t fee(uint64_t duration, const Tariff& t, bool minimum = true) {
   if (!t.valid()) return 0;
-  const uint64_t day = 86400000, interval = uint64_t(t.intervalMinutes) * 60000;
+  const uint64_t day = MsPerDay, interval = uint64_t(t.intervalMinutes) * MsPerMinute;
   // A maximum is a cap, never a fixed charge for a full day.
   const uint64_t fullDayPrice = ((day + interval - 1) / interval) * t.unitCents;
   const uint64_t cap = fullDayPrice < t.dailyMaxCents ? fullDayPrice : t.dailyMaxCents;
@@ -82,8 +85,8 @@ class Store final : public VehicleStore {
     auto* r = find(raw); if (!r) return Result::NotFound;
     if (r->exiting) return Result::Busy;
     if (method != Method::Card && method != Method::Twint) return Result::Invalid;
-    if (!quoteId || r->quote != quoteId || now - r->quoteAt > 120000) return Result::Stale;
-    r->paidCents += r->quoteCents; r->paidAt = now; r->graceUntil = now + uint64_t(tariff.graceMinutes) * 60000;
+    if (!quoteId || r->quote != quoteId || now - r->quoteAt > QuoteValidMs) return Result::Stale;
+    r->paidCents += r->quoteCents; r->paidAt = now; r->graceUntil = now + uint64_t(tariff.graceMinutes) * MsPerMinute;
     r->paid = true; r->method = method; r->quote = 0; return Result::Ok;
   }
   Result cancelPayment(const char* raw, uint32_t quoteId) {
