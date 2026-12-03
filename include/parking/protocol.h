@@ -3,6 +3,12 @@
 
 namespace parking {
 enum class Op : uint8_t { Hello = 1, Ping, Entry, Authorize, Depart, CancelEntry, CancelExit };
+// Session upkeep without a plate; never changes parking data.
+inline bool isHeartbeat(Op op) { return op == Op::Hello || op == Op::Ping; }
+// Requests that may open the barrier when the cashier grants them.
+inline bool requestsGate(Op op) { return op == Op::Entry || op == Op::Authorize; }
+// Requests that complete or roll back an already granted visit.
+inline bool closesVisit(Op op) { return op == Op::Depart || op == Op::CancelEntry || op == Op::CancelExit; }
 struct Message {
   Op op = Op::Hello;
   bool reply = false;
@@ -38,9 +44,9 @@ inline bool decode(const uint8_t* b, size_t len, Message& m) {
   m.link = get32(b + 8); m.client = get32(b + 12); m.server = get32(b + 16);
   m.seq = get32(b + 20); m.visit = get32(b + 24); memcpy(m.plate, b + 28, PlateSize);
   if (!m.client || !m.seq || (!m.reply && m.result != Result::Ok)) return false;
-  if (m.op == Op::Hello || m.op == Op::Ping) return m.plate[0] == 0 && m.visit == 0;
-  if (!m.reply && (m.op == Op::Entry || m.op == Op::Authorize) && m.visit) return false;
-  if ((m.op == Op::Depart || m.op == Op::CancelEntry || m.op == Op::CancelExit) && !m.visit) return false;
+  if (isHeartbeat(m.op)) return m.plate[0] == 0 && m.visit == 0;
+  if (!m.reply && requestsGate(m.op) && m.visit) return false;
+  if (closesVisit(m.op) && !m.visit) return false;
   char normalized[PlateSize] = {};
   return normalizePlate(m.plate, normalized) && strcmp(normalized, m.plate) == 0;
 }
@@ -97,7 +103,7 @@ class Transaction {
     if (!active || !a.reply || a.link != request.link || a.client != request.client || a.seq != request.seq ||
         a.op != request.op || strcmp(a.plate, request.plate)) return false;
     if (request.op != Op::Hello && a.server != request.server && a.result != Result::Session) return false;
-    if ((request.op == Op::Depart || request.op == Op::CancelEntry || request.op == Op::CancelExit) && a.visit != request.visit) return false;
+    if (closesVisit(request.op) && a.visit != request.visit) return false;
     if (uint32_t(now - started_) >= DeadlineMs) expired = true;
     active = false; return true;
   }

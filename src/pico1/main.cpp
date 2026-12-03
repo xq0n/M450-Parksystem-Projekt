@@ -140,9 +140,9 @@ void loop() {
     parking::Message q, a; IPAddress from;
     if (!link.receive(q, from)) break;
     if (service->handle(q, clockSource.now(), a)) {
-      if (q.op == parking::Op::Hello || q.op == parking::Op::Ping) gateAddress = from;
+      if (parking::isHeartbeat(q.op)) gateAddress = from;
       link.send(a, from);
-      if (q.op != parking::Op::Hello && q.op != parking::Op::Ping)
+      if (!parking::isHeartbeat(q.op))
         Serial.printf("RPC seq=%lu op=%u plate=%s result=%u visit=%lu\n", (unsigned long)q.seq, unsigned(q.op), q.plate, unsigned(a.result), (unsigned long)a.visit);
     }
   }

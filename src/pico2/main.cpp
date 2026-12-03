@@ -117,7 +117,7 @@ void loop() {
     if (a.op != parking::Op::Hello && from != cashAddress && !controller->reconciling()) continue;
     if (station->receive(a)) {
       cashAddress = from; // Only after complete transaction/session correlation succeeded.
-      if (a.op != parking::Op::Hello && a.op != parking::Op::Ping)
+      if (!parking::isHeartbeat(a.op))
         Serial.printf("RPC reply seq=%lu op=%u plate=%s result=%u visit=%lu\n", (unsigned long)a.seq, unsigned(a.op), a.plate, unsigned(a.result), (unsigned long)a.visit);
     }
   }

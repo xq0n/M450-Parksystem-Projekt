@@ -12,12 +12,12 @@ class Controller {
   bool ready() const { return ready_; }
   bool barrierOpen() const { return entryGate.isOpen() || exitGate.isOpen(); }
   bool reconciling() const { return tx_.active && tx_.expired; }
-  bool busy() const { return (tx_.active && tx_.request.op != Op::Ping && tx_.request.op != Op::Hello) || entryGate.isOpen() || exitGate.isOpen() || fault_; }
+  bool busy() const { return (tx_.active && !isHeartbeat(tx_.request.op)) || entryGate.isOpen() || exitGate.isOpen() || fault_; }
   uint32_t serverBoot() const { return server_; }
   const Message& pending() const { return tx_.request; }
   Result action(Op op, const char* raw, uint32_t now) {
     char plate[PlateSize] = {};
-    if ((op != Op::Entry && op != Op::Authorize) || !normalizePlate(raw, plate)) return Result::Invalid;
+    if (!requestsGate(op) || !normalizePlate(raw, plate)) return Result::Invalid;
     if (busy()) return Result::Busy;
     if (!ready_) return Result::Session;
     start(op, plate, 0, now); notice = Notice::Checking; return Result::Ok;
@@ -30,7 +30,7 @@ class Controller {
     }
     bool send = tx_.tick(now);
     if (tx_.active && tx_.expired) {
-      if (tx_.request.op == Op::Hello || tx_.request.op == Op::Ping) {
+      if (isHeartbeat(tx_.request.op)) {
         tx_.active = false; ready_ = false; server_ = 0; lastIdle_ = now; return false;
       }
       notice = Notice::Timeout;
@@ -58,11 +58,11 @@ class Controller {
     }
     result = a.result;
     if (a.result != Result::Ok) {
-      if (a.op == Op::Depart || a.op == Op::CancelEntry || a.op == Op::CancelExit) { fault_ = true; notice = Notice::Fault; }
+      if (closesVisit(a.op)) { fault_ = true; notice = Notice::Fault; }
       else notice = Notice::Denied;
       return true;
     }
-    if (a.op == Op::Entry || a.op == Op::Authorize) {
+    if (requestsGate(a.op)) {
       if (!a.visit) { fault_ = true; notice = Notice::Fault; return true; }
       if (late) {
         start(a.op == Op::Entry ? Op::CancelEntry : Op::CancelExit, a.plate, a.visit, now);
